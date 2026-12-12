@@ -82,8 +82,8 @@ export default function Explorer() {
         {active?.blurb && <p className="group-blurb">{active.label}: {active.blurb}.</p>}
 
         <div className="grid" ref={grid}>
-          {list.map((b, i) => (
-            <BirdCard key={b.id} bird={b} index={i} onOpen={setOpenId} />
+          {list.map((b) => (
+            <BirdCard key={b.id} bird={b} onOpen={setOpenId} />
           ))}
         </div>
         {list.length === 0 && (

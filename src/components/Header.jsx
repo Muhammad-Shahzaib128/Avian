@@ -13,30 +13,20 @@ const LINKS = [
 ];
 
 export default function Header() {
-  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
   const [muted, setMute] = useState(isMuted());
   const bar = useRef(null);
-  const lastY = useRef(0);
 
   useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY;
-      setHidden(y > 120 && y > lastY.current + 4 && !open);
-      if (y < lastY.current - 4) setHidden(false);
-      lastY.current = y;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
     const st = ScrollTrigger.create({
       start: 0,
       end: 'max',
       onUpdate: (self) => bar.current && (bar.current.style.transform = `scaleX(${self.progress})`),
     });
     return () => {
-      window.removeEventListener('scroll', onScroll);
       st.kill();
     };
-  }, [open]);
+  }, []);
 
   const go = (e, href) => {
     e.preventDefault();
@@ -48,7 +38,7 @@ export default function Header() {
   };
 
   return (
-    <header className={`site-header ${hidden ? 'is-hidden' : ''} ${open ? 'is-open' : ''}`}>
+    <header className={`site-header ${open ? 'is-open' : ''}`}>
       <div className="progress" ref={bar} aria-hidden="true" />
       <a className="brand" href="#top" onClick={(e) => go(e, '#top')} aria-label="Avian, back to top">
         <FeatherMark />

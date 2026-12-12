@@ -23,7 +23,6 @@ export default function Habitats() {
         },
       });
       tl.to(track.current, { x: () => -distance(), ease: 'none' }, 0);
-      tl.to('.hab__float', { x: () => -distance() * 0.18, ease: 'none' }, 0);
       tl.to('.hab__meter-fill', { scaleX: 1, ease: 'none' }, 0);
     });
     return () => mm.revert();

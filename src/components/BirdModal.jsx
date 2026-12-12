@@ -60,19 +60,28 @@ export default function BirdModal({ id, onClose, onNav }) {
           </p>
         </div>
         <div className="modal__info">
-          <p className="modal__cat modal__swap">{catLabel(bird.cat)} from {bird.region}</p>
-          <h2 className="modal__name modal__swap">{bird.name}</h2>
-          <p className="modal__sci modal__swap">{bird.sci}</p>
-          <p className="modal__fact modal__swap">{bird.fact}</p>
+          <div className="modal__eyebrow modal__swap">
+            <span className="modal__tag">{catLabel(bird.cat)}</span>
+            <span className="modal__region">{bird.region}</span>
+          </div>
+          <div className="modal__title modal__swap">
+            <h2 className="modal__name">{bird.name}</h2>
+            <p className="modal__sci">{bird.sci}</p>
+          </div>
+          <div className="modal__fact modal__swap">
+            <span className="modal__label">Field note</span>
+            <p>{bird.fact}</p>
+          </div>
           <dl className="stats modal__swap">
             <div><dt>{bird.spanLabel}</dt><dd>{bird.span}</dd></div>
             <div><dt>Weight</dt><dd>{bird.weight}</dd></div>
             <div><dt>Lifespan</dt><dd>{bird.lifespan}</dd></div>
           </dl>
           <div className="status modal__swap">
-            <p>
-              Conservation status: <strong style={{ color: st.color }}>{st.label}</strong>
-            </p>
+            <div className="status__heading">
+              <span className="modal__label">Conservation status</span>
+              <strong style={{ '--status-color': st.color }}>{st.label}</strong>
+            </div>
             <div className="status__scale" aria-hidden="true">
               {Object.entries(STATUS).map(([k, s]) => (
                 <span key={k} className={k === bird.status ? 'on' : ''} style={{ '--c': s.color }}>{k}</span>
@@ -81,10 +90,14 @@ export default function BirdModal({ id, onClose, onNav }) {
           </div>
           <div className="modal__actions modal__swap">
             <button className="btn btn--primary" onClick={() => chirp(soundFor(bird), true)}>Hear a call</button>
-            <button className="btn btn--ghost" onClick={() => onNav(-1)} aria-label="Previous bird">Previous</button>
-            <button className="btn btn--ghost" onClick={() => onNav(1)} aria-label="Next bird">Next</button>
+            <button className="btn btn--ghost modal__nav" onClick={() => onNav(-1)} aria-label="Previous bird">
+              <span aria-hidden="true">←</span> Previous
+            </button>
+            <button className="btn btn--ghost modal__nav" onClick={() => onNav(1)} aria-label="Next bird">
+              Next <span aria-hidden="true">→</span>
+            </button>
           </div>
-          <p className="modal__note modal__swap">Calls are synthesised in your browser as a stylised impression, not recordings.</p>
+          <p className="modal__note modal__swap">Bird calls are synthesised in your browser, not recordings.</p>
         </div>
       </div>
     </div>

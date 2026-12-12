@@ -4,9 +4,8 @@ import BirdImage from './BirdImage.jsx';
 import { STATUS, catLabel, soundFor } from '../data/birds.js';
 import { chirp } from '../lib/sound.js';
 
-export default function BirdCard({ bird, index, onOpen }) {
+export default function BirdCard({ bird, onOpen }) {
   const ref = useRef(null);
-  const tall = index % 7 === 0 || index % 7 === 4;
   const status = STATUS[bird.status];
 
   const onMove = (e) => {
@@ -14,30 +13,39 @@ export default function BirdCard({ bird, index, onOpen }) {
     const px = (e.clientX - r.left) / r.width - 0.5;
     const py = (e.clientY - r.top) / r.height - 0.5;
     gsap.to(ref.current, { rotateY: px * 9, rotateX: -py * 9, duration: 0.5, ease: 'power3.out', transformPerspective: 900 });
-    gsap.to(ref.current.querySelector('.bimg'), { x: -px * 14, y: -py * 14, duration: 0.6, ease: 'power3.out' });
   };
   const onLeave = () => {
     gsap.to(ref.current, { rotateY: 0, rotateX: 0, duration: 0.8, ease: 'elastic.out(1, 0.6)' });
-    gsap.to(ref.current.querySelector('.bimg'), { x: 0, y: 0, duration: 0.8, ease: 'power3.out' });
+  };
+
+  const open = () => onOpen(bird.id);
+  const onCardKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      open();
+    }
   };
 
   return (
     <article
       ref={ref}
-      className={`card ${tall ? 'card--tall' : ''}`}
+      className="card"
+      role="button"
+      tabIndex={0}
+      aria-label={`View ${bird.name} details`}
       style={{ '--accent': bird.accent }}
+      onClick={open}
+      onKeyDown={onCardKeyDown}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       onPointerEnter={() => chirp(soundFor(bird))}
     >
-      <BirdImage bird={bird} className="card__img" />
+      <BirdImage bird={bird} className="card__img" eager />
       <div className="card__shade" />
       <div className="card__body">
         <span className="card__cat">{catLabel(bird.cat)}</span>
         <h3 className="card__name">
-          <button onClick={() => onOpen(bird.id)} data-cursor>
-            {bird.name}
-          </button>
+          {bird.name}
         </h3>
         <p className="card__sci">{bird.sci}</p>
         <p className="card__trait">{bird.trait}</p>

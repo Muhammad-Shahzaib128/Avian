@@ -5,6 +5,26 @@ import { useEffect, useState } from 'react';
 const memory = new Map();
 const STEPS = [320, 640, 800, 1024, 1280]; // thumbnail widths Wikimedia serves
 
+export function loadBirdImageFallback(title) {
+  const fallbackPage = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+  return fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(title)}&gsrnamespace=0&gsrlimit=1&prop=pageimages%7Cinfo&piprop=thumbnail%7Coriginal&pithumbsize=900&inprop=url&format=json&origin=*`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((json) => {
+      const page = Object.values(json.query?.pages || {})[0];
+      const image = page?.original || page?.thumbnail;
+      return {
+        src: page?.thumbnail?.source || page?.original?.source || null,
+        backupSrc: page?.original?.source || null,
+        page: page?.fullurl || fallbackPage,
+        aspectRatio: image?.width && image?.height ? image.width / image.height : null,
+      };
+    })
+    .catch(() => ({ src: null, backupSrc: null, page: fallbackPage }));
+}
+
 function pickSize(info) {
   const thumb = info.thumbnail;
   const orig = info.originalimage;
@@ -27,15 +47,27 @@ export function loadBirdImage(title) {
     /* ignore */
   }
   const fallbackPage = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
-  const promise = cached
+  const pageTitle = title.replace(/ /g, '_');
+  const fallback = () => loadBirdImageFallback(title);
+  const promise = cached?.src
     ? Promise.resolve(cached)
-    : fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)
+    : fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`)
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.json();
         })
-        .then((info) => {
-          const out = { src: pickSize(info), page: info.content_urls?.desktop?.page || fallbackPage };
+        .then(async (info) => {
+          const out = {
+            src: pickSize(info),
+            backupSrc: info.originalimage?.source || info.thumbnail?.source || null,
+            page: info.content_urls?.desktop?.page || fallbackPage,
+            aspectRatio: info.originalimage?.width && info.originalimage?.height
+              ? info.originalimage.width / info.originalimage.height
+              : info.thumbnail?.width && info.thumbnail?.height
+                ? info.thumbnail.width / info.thumbnail.height
+                : null,
+          };
+          if (!out.src) return fallback();
           try {
             sessionStorage.setItem(key, JSON.stringify(out));
           } catch {
@@ -43,7 +75,7 @@ export function loadBirdImage(title) {
           }
           return out;
         })
-        .catch(() => ({ src: null, page: fallbackPage }));
+        .catch(fallback);
   memory.set(title, promise);
   return promise;
 }

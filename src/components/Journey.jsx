@@ -33,7 +33,6 @@ export default function Journey() {
     place(0);
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const state = { v: 0 };
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: root.current,
@@ -48,7 +47,6 @@ export default function Journey() {
         },
       });
       tl.to(path, { strokeDashoffset: 0, ease: 'none' }, 0);
-      return () => void state;
     });
     mm.add('(prefers-reduced-motion: reduce)', () => {
       gsap.set(path, { strokeDashoffset: 0 });
