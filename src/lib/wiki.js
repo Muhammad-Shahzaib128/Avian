@@ -1,51 +1,77 @@
 import { useEffect, useState } from 'react';
 
-// Real photographs come from the Wikipedia REST API (openly licensed, CORS enabled).
-// Results are cached in memory and sessionStorage so each species is fetched once.
+// Photos come from Wikipedia (open licence). Two sources are tried in order so a
+// single failure never leaves a blank card: the REST summary, then the pageimages API.
 const memory = new Map();
-const STEPS = [320, 640, 800, 1024, 1280]; // thumbnail widths Wikimedia serves
+const WIDTH = 900;
 
-function pickSize(info) {
-  const thumb = info.thumbnail;
-  const orig = info.originalimage;
-  if (!thumb && !orig) return null;
-  const width = orig?.width || (thumb ? thumb.width * 3 : 640);
-  const target = [...STEPS].reverse().find((s) => s <= Math.min(width, 1280)) || 320;
-  if (thumb?.source && /\/\d+px-/.test(thumb.source)) {
-    return thumb.source.replace(/\/\d+px-/, `/${target}px-`);
+const resize = (url, w) => (url && /\/\d+px-/.test(url) ? url.replace(/\/\d+px-/, `/${w}px-`) : url);
+
+async function fromSummary(title) {
+  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const info = await r.json();
+  const src = resize(info.thumbnail?.source, WIDTH) || info.originalimage?.source || null;
+  if (!src) throw new Error('no image');
+  return { src, page: info.content_urls?.desktop?.page };
+}
+
+async function fromPageImages(title) {
+  const u = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=${WIDTH}&redirects=1&titles=${encodeURIComponent(title)}`;
+  const r = await fetch(u);
+  const j = await r.json();
+  const page = Object.values(j.query?.pages || {})[0];
+  if (!page?.thumbnail?.source) throw new Error('no image');
+  return { src: page.thumbnail.source, page: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}` };
+}
+
+async function attempt(title) {
+  for (const fn of [fromSummary, fromPageImages, fromSummary]) {
+    try {
+      return await fn(title);
+    } catch {
+      await new Promise((r) => setTimeout(r, 350));
+    }
   }
-  return orig?.source || thumb?.source || null;
+  return { src: null, page: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}` };
 }
 
 export function loadBirdImage(title) {
   if (memory.has(title)) return memory.get(title);
-  const key = `avian:img:${title}`;
+  const key = `avian:img2:${title}`;
   let cached = null;
   try {
-    cached = JSON.parse(sessionStorage.getItem(key));
+    cached = JSON.parse(localStorage.getItem(key));
   } catch {
     /* ignore */
   }
-  const fallbackPage = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
-  const promise = cached
+  const p = cached?.src
     ? Promise.resolve(cached)
-    : fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)
-        .then((r) => {
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          return r.json();
-        })
-        .then((info) => {
-          const out = { src: pickSize(info), page: info.content_urls?.desktop?.page || fallbackPage };
+    : attempt(title).then((out) => {
+        if (out.src) {
           try {
-            sessionStorage.setItem(key, JSON.stringify(out));
+            localStorage.setItem(key, JSON.stringify(out));
           } catch {
             /* ignore */
           }
-          return out;
-        })
-        .catch(() => ({ src: null, page: fallbackPage }));
-  memory.set(title, promise);
-  return promise;
+        }
+        return out;
+      });
+  memory.set(title, p);
+  return p;
+}
+
+// Warm every photo as soon as the app starts so nothing waits for a scroll or a click.
+export function prefetchBirdImages(titles) {
+  titles.forEach((t) =>
+    loadBirdImage(t).then((d) => {
+      if (d.src) {
+        const i = new Image();
+        i.decoding = 'async';
+        i.src = d.src;
+      }
+    })
+  );
 }
 
 export function useBirdImage(title) {

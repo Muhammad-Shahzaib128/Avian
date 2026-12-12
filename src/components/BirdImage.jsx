@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBirdImage } from '../lib/wiki.js';
 
 export function FeatherMark() {
@@ -9,12 +9,21 @@ export function FeatherMark() {
   );
 }
 
-// Shows a real photograph (loaded from Wikipedia) with a graceful fallback.
-export default function BirdImage({ bird, className = '', eager = false }) {
+// Photo with a graceful placeholder. Loads eagerly and also checks img.complete,
+// so cached images never stay hidden waiting for an onLoad that already fired.
+export default function BirdImage({ bird, className = '' }) {
   const data = useBirdImage(bird.wiki);
-  const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const ref = useRef(null);
   const src = data?.src && !failed ? data.src : null;
+
+  useEffect(() => {
+    setLoaded(false);
+    const el = ref.current;
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+  }, [src]);
+
   return (
     <div className={`bimg ${loaded ? 'is-loaded' : ''} ${className}`} style={{ '--accent': bird.accent }}>
       <div className="bimg__fallback" aria-hidden="true">
@@ -22,10 +31,12 @@ export default function BirdImage({ bird, className = '', eager = false }) {
       </div>
       {src && (
         <img
+          ref={ref}
           src={src}
           alt={`${bird.name} (${bird.sci})`}
-          loading={eager ? 'eager' : 'lazy'}
+          loading="eager"
           decoding="async"
+          referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
         />

@@ -38,7 +38,17 @@ export function createViewer(canvas, container) {
   controls.autoRotateSpeed = 1.1;
   controls.target.set(0, -0.2, 0);
 
-  scene.add(new THREE.HemisphereLight('#d9ecff', '#4a3550', 1.35));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#9fb8e8');
+  const envLight = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 12), new THREE.MeshBasicMaterial({ color: '#fff3e0', side: THREE.BackSide }));
+  envLight.position.set(2, 6, 3);
+  envScene.add(envLight);
+  scene.environment = pm.fromScene(envScene, 0.04).texture;
+  scene.add(new THREE.HemisphereLight('#d9ecff', '#4a3550', 0.9));
   const key = new THREE.DirectionalLight('#fff0dc', 2.6);
   key.position.set(4, 6, 5);
   scene.add(key);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // A stylised, procedurally built bird that can morph between species presets.
 // Palette keys: back, belly, head, wing, tip, tail, beak, eye, leg
@@ -44,58 +45,113 @@ export const PRESETS = [
   },
 ];
 
+// Individual feather blade along +x, lying in the XZ plane (rounded tip, slight camber).
+function feather(len, width, depth = 0.012) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0);
+  sh.bezierCurveTo(len * 0.3, width * 0.9, len * 0.8, width * 0.85, len, 0);
+  sh.bezierCurveTo(len * 0.8, -width * 0.55, len * 0.3, -width * 0.7, 0, 0);
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 10 });
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+function placed(g, x, y, z, rotY, tilt = 0) {
+  g = g.clone();
+  g.rotateX(tilt);
+  g.rotateY(rotY);
+  g.translate(x, y, z);
+  return g;
+}
+
 function wingShapes() {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.15); s.lineTo(0.9, 0.55); s.lineTo(2.2, 0.45); s.lineTo(3.1, 0.0);
-  s.lineTo(2.5, -0.2); s.lineTo(2.7, -0.45); s.lineTo(2.0, -0.55); s.lineTo(1.6, -0.9);
-  s.lineTo(0.9, -0.8); s.lineTo(0, -0.55); s.closePath();
-  const t = new THREE.Shape();
-  t.moveTo(1.95, 0.5); t.lineTo(2.2, 0.45); t.lineTo(3.1, 0.0); t.lineTo(2.5, -0.2);
-  t.lineTo(2.7, -0.45); t.lineTo(2.0, -0.55); t.closePath();
-  const a = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false });
-  const b = new THREE.ExtrudeGeometry(t, { depth: 0.07, bevelEnabled: false });
-  a.rotateX(Math.PI / 2);
-  b.rotateX(Math.PI / 2);
-  b.translate(0, 0.02, 0);
-  return [a, b];
+  // primaries: fan of long feathers at the tip. secondaries + coverts: inner wing.
+  const prim = [];
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    prim.push(placed(feather(1.25 - t * 0.35, 0.2 - t * 0.04), 1.55 + t * 0.35, 0.0 + t * 0.006, 0.25 - t * 0.5, -0.12 + t * 0.95, 0));
+  }
+  const sec = [];
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    sec.push(placed(feather(1.05 - t * 0.2, 0.2), 0.15 + t * 1.45, -0.012 * i, -0.28 - t * 0.12, 1.35 + t * -0.25, 0));
+  }
+  const cov = new THREE.Shape();
+  cov.moveTo(0, 0.18); cov.bezierCurveTo(0.5, 0.62, 1.7, 0.58, 2.35, 0.12);
+  cov.bezierCurveTo(1.7, -0.05, 0.9, -0.32, 0, -0.34); cov.closePath();
+  const c = new THREE.ExtrudeGeometry(cov, { depth: 0.07, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 16 });
+  c.rotateX(Math.PI / 2);
+  c.translate(0, 0.04, 0);
+  return [mergeGeometries([c, ...sec]), mergeGeometries(prim)];
 }
 
 function tailGeometry() {
-  const s = new THREE.Shape();
-  s.moveTo(-0.26, 0); s.lineTo(-0.75, -1.8); s.lineTo(-0.28, -1.55); s.lineTo(0, -2.0);
-  s.lineTo(0.28, -1.55); s.lineTo(0.75, -1.8); s.lineTo(0.26, 0); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false });
-  g.rotateX(Math.PI / 2);
-  return g;
+  const parts = [];
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8 - 0.5;
+    parts.push(placed(feather(1.9 - Math.abs(t) * 0.5, 0.2), 0, -0.012 * Math.abs(i - 4), 0, -Math.PI / 2 + t * 0.85, 0));
+  }
+  return mergeGeometries(parts);
+}
+
+// subtle scale / barb pattern used as a bump map so plumage catches the light
+function plumageTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 12) {
+    for (let x = -12; x < 256; x += 16) {
+      const ox = (y / 12) % 2 ? 8 : 0;
+      const gr = g.createRadialGradient(x + ox, y, 1, x + ox, y, 11);
+      gr.addColorStop(0, '#d8d8d8');
+      gr.addColorStop(1, '#505050');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.ellipse(x + ox, y, 8, 11, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
 }
 
 export function buildBird() {
   const root = new THREE.Group();
   const mats = {};
+  const plume = plumageTexture();
   const mk = (key, side = THREE.FrontSide) => {
-    mats[key] = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.02, flatShading: true, side });
+    const soft = ['back', 'belly', 'head', 'wing', 'tip', 'tail'].includes(key);
+    mats[key] = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, roughness: soft ? 0.7 : 0.35, metalness: 0, side,
+      bumpMap: soft ? plume : null, bumpScale: soft ? 1.4 : 0,
+      sheen: soft ? 1 : 0, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffffff),
+      clearcoat: key === 'beak' || key === 'eye' ? 1 : 0, clearcoatRoughness: 0.15,
+    });
     return mats[key];
   };
   ['back', 'belly', 'head', 'beak', 'eye', 'leg'].forEach((k) => mk(k));
   ['wing', 'tip', 'tail'].forEach((k) => mk(k, THREE.DoubleSide));
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.3, flatShading: true });
+  const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.15, clearcoat: 1 });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), mats.back);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mats.belly);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 36), mats.back);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 30), mats.belly);
   root.add(body, belly);
 
   // head, eyes, beak
   const headG = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), mats.head);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 40, 30), mats.head);
   headG.add(head);
   [-1, 1].forEach((s) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mats.eye);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), mats.eye);
     eye.position.set(0.26 * s, 0.1, 0.28);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), pupilMat);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), pupilMat);
     pupil.position.set(0.31 * s, 0.1, 0.32);
     headG.add(eye, pupil);
   });
-  const beakGeo = new THREE.ConeGeometry(0.22, 1, 8);
+  const beakGeo = new THREE.ConeGeometry(0.22, 1, 28, 8);
   beakGeo.rotateX(Math.PI / 2);
   beakGeo.translate(0, 0, 0.5);
   const beak = new THREE.Mesh(beakGeo, mats.beak);
@@ -231,6 +287,7 @@ export function buildBird() {
       if (o.geometry) o.geometry.dispose();
     });
     Object.values(mats).forEach((m) => m.dispose());
+    plume.dispose();
     pupilMat.dispose();
   }
 

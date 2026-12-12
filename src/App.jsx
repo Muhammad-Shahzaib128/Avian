@@ -11,10 +11,16 @@ import Journey from './components/Journey.jsx';
 import Quiz from './components/Quiz.jsx';
 import Conservation from './components/Conservation.jsx';
 import Footer from './components/Footer.jsx';
+import { BIRDS } from './data/birds.js';
+import { prefetchBirdImages } from './lib/wiki.js';
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const [mounted, setMounted] = useState(true);
+
+  useEffect(() => {
+    prefetchBirdImages(BIRDS.map((b) => b.wiki));
+  }, []);
 
   const done = useCallback(() => {
     setReady(true);
